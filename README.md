@@ -1,39 +1,69 @@
 # SwiftCoding
-Automatic NSCoding for Swift
 
-### Installing
+Automatic `NSCoding` for Swift — encode and decode an `NSObject` subclass without writing per-property boilerplate. Properties are discovered at runtime and round-tripped through `NSCoder`.
 
-Just add `SwiftCoding.swift` to your project.
+## Requirements
 
-### Example
+- Swift 5.9+
+- iOS 12+, macOS 10.14+, tvOS 12+, watchOS 5+
+- `NSObject` subclasses only; properties must be `@objc dynamic var` so they can be set through key-value coding.
+
+## Installing
+
+### Swift Package Manager
 
 ```swift
-@objc public class Book: NSObject, NSCoding {
-    dynamic var title: String?
-    dynamic var author: String?
-    dynamic var pageCount: NSNumber?
-    dynamic var categories: [String]?
-    dynamic var available: NSNumber?
-    
-    // MARK: NSCoding
-    
-    required convenience public init(coder decoder: NSCoder) {
-        self.init()
-        setupWithCoder(coder: decoder)
-    }
-    
-    public func encodeWithCoder(coder: NSCoder) {
-        encode(coder)
-    }
-}
+dependencies: [
+    .package(url: "https://github.com/mustafa/SwiftCoding.git", branch: "master")
+]
 ```
 
-### Contributing
+Then `import SwiftCoding` where you use it.
 
-Pull requests are welcome!
+### Manual
 
-TODO:
+Just add `SwiftCoding/SwiftCoding.swift` to your project.
 
-[] Add support for Swift types that are not representable in Obj-C
+## Example
 
-[] 
+```swift
+import SwiftCoding
+
+@objc public class Book: NSObject, NSCoding {
+    @objc dynamic var title: String?
+    @objc dynamic var author: String?
+    @objc dynamic var pageCount: NSNumber?
+    @objc dynamic var categories: [String]?
+
+    required init?(coder: NSCoder) {
+        super.init()
+        decodeCodableProperties(with: coder)
+    }
+
+    func encode(with coder: NSCoder) {
+        encodeCodableProperties(with: coder)
+    }
+}
+
+// Archive / unarchive as usual:
+let data = try NSKeyedArchiver.archivedData(withRootObject: book, requiringSecureCoding: false)
+let restored = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data) as? Book
+```
+
+## How it works
+
+`codableProperties()` walks the `Mirror` of the object (including superclasses), unwraps any `Optional`s, and returns every stored property by name. Encoding writes each value with the matching `NSCoder` method (`Int` / `Bool` / `Double` / `Float` directly, everything else as an object); decoding reads each value back and assigns it with key-value coding. `nil` properties are skipped on encode and left untouched on decode.
+
+## Limitations
+
+- Only stored properties on `NSObject` subclasses, exposed as `@objc dynamic var`.
+- Pure Swift structs and enums cannot be handled — the library needs Objective-C runtime / KVC access.
+- Secure coding (`NSSecureCoding`) is not supported; use `NSKeyedArchiver` with `requiringSecureCoding: false` as above.
+
+## Contributing
+
+Pull requests are welcome! Please keep the public API (`decodeCodableProperties(with:)` / `encodeCodableProperties(with:)`) stable.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
